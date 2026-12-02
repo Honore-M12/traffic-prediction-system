@@ -25,7 +25,8 @@ from style import (
     appliquer_style,
     afficher_menu,
     afficher_banniere,
-    titre_section
+    titre_section,
+    afficher_tableau_centre
 )
 
 appliquer_style()
@@ -419,7 +420,7 @@ with st.expander("Détails de l'importance des variables"):
         }
     )
 
-    st.dataframe(
+    afficher_tableau_centre(
         tableau_importance,
         use_container_width=True,
         hide_index=True
@@ -458,17 +459,40 @@ tableau_reference = tableau_reference.rename(
     }
 )
 
-st.dataframe(
-    tableau_reference.style.format({
-        "MAE": "{:.2f}",
-        "RMSE": "{:.2f}",
-        "R²": "{:.4f}",
-        "WAPE (%)": "{:.2f}",
-        "Gain vs persistance (%)": "{:.2f}"
-    }),
+# Tableau centré avec formatage des indicateurs
+afficher_tableau_centre(
+    tableau_reference,
     use_container_width=True,
-    hide_index=True
+    hide_index=True,
+    column_config={
+        "MAE": st.column_config.NumberColumn(
+            "MAE",
+            format="%.2f",
+            alignment="center"
+        ),
+        "RMSE": st.column_config.NumberColumn(
+            "RMSE",
+            format="%.2f",
+            alignment="center"
+        ),
+        "R²": st.column_config.NumberColumn(
+            "R²",
+            format="%.4f",
+            alignment="center"
+        ),
+        "WAPE (%)": st.column_config.NumberColumn(
+            "WAPE (%)",
+            format="%.2f",
+            alignment="center"
+        ),
+        "Gain vs persistance (%)": st.column_config.NumberColumn(
+            "Gain vs persistance (%)",
+            format="%.2f",
+            alignment="center"
+        )
+    }
 )
+
 
 # =========================================================
 # 10. PIED DE PAGE
