@@ -395,6 +395,21 @@ footer {
     color: #D9534F;
 }
 
+/* Bouton de téléchargement */
+
+[data-testid="stDownloadButton"] button {
+    background: #20A99F;
+    color: white;
+    border: none;
+    border-radius: 8px;
+    font-weight: 600;
+}
+
+[data-testid="stDownloadButton"] button:hover {
+    background: #168E88;
+    color: white;
+}
+
 .kpi-label {
     color: #718398;
     font-size: 10px;
