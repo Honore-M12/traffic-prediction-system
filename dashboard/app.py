@@ -253,7 +253,7 @@ with a1:
         f"{part_fluide:.1f} %",
         "Part des observations",
         icone="●",
-        couleur="teal",
+        couleur="vert",
     )
 
 with a2:
@@ -262,7 +262,7 @@ with a2:
         f"{part_dense:.1f} %",
         "Part des observations",
         icone="●",
-        couleur="blue",
+        couleur="orange",
     )
 
 with a3:
@@ -270,8 +270,8 @@ with a3:
         "Congestion",
         f"{part_congestion:.1f} %",
         "Part des observations",
-        icone="●",
-        couleur="purple",
+        icone="▲",
+        couleur="rouge",
     )
 
 

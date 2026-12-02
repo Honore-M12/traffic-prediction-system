@@ -380,6 +380,21 @@ footer {
     color: #9465C2;
 }
 
+.vert {
+    background: #DFF3E8;
+    color: #2E9E6B;
+}
+
+.orange {
+    background: #FCEFD9;
+    color: #D98A1F;
+}
+
+.rouge {
+    background: #FBE3E2;
+    color: #D9534F;
+}
+
 .kpi-label {
     color: #718398;
     font-size: 10px;
