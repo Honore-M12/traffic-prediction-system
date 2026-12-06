@@ -43,7 +43,7 @@
     "biais": 0.5926960196083524,
     "gain_vs_persistance_pct": 13.11909772848281
   },
-  "temps_inference_ms": 16.42,
+  "temps_inference_ms": 23.64,
   "seuils_niveaux_trafic": {
     "faible_jusqu_a": 303.0,
     "moyen_jusqu_a": 537.0,
@@ -56,5 +56,5 @@
     "scikit-learn": "1.9.1"
   },
   "graine_aleatoire": 42,
-  "date_generation": "2026-11-13T09:20:21"
+  "date_generation": "2026-12-06T21:19:41"
 }
