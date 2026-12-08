@@ -29,7 +29,8 @@ from style import (
     appliquer_style,
     afficher_menu,
     afficher_banniere,
-    titre_section
+    titre_section,
+    afficher_tableau_centre,
 )
 
 appliquer_style()
@@ -795,6 +796,34 @@ with col2:
 
 
 # ============================================================
+# VISUALISATION DE LA SIMULATION SUMO
+# ============================================================
+
+titre_section("Visualisation de la simulation SUMO")
+
+st.markdown(
+    "Visualisez le comportement des feux de circulation "
+    "et l'évolution du trafic pendant la simulation."
+)
+
+video_path = (
+    Path(__file__).resolve().parents[1]
+    / "assets"
+    / "videos"
+    / "Simulation_feux.mp4"
+)
+
+if video_path.exists():
+    st.video(str(video_path))
+else:
+    st.warning(
+        "Vidéo introuvable. Placez le fichier "
+        "'Simulation_feux.mp4' dans le dossier "
+        "'dashboard/assets/videos/'."
+    )
+
+
+# ============================================================
 # TABLEAU DÉTAILLÉ
 # ============================================================
 
@@ -836,7 +865,7 @@ tableau["Heure"] = tableau["Heure"].dt.strftime(
     "%d/%m/%Y %H:%M"
 )
 
-st.dataframe(
+afficher_tableau_centre(
     tableau,
     use_container_width=True,
     hide_index=True,

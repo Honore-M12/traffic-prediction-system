@@ -1,3 +1,4 @@
+import pandas as pd
 import streamlit as st
 import base64
 from pathlib import Path
@@ -692,3 +693,64 @@ def styliser_graphique(
     )
 
     return fig
+
+# =========================================================
+# TABLEAUX CENTRÉS
+# =========================================================
+
+def afficher_tableau_centre(data, **kwargs):
+    """
+    Affiche un tableau Streamlit avec les colonnes centrées.
+    """
+
+    configuration = {}
+
+    for colonne in data.columns:
+
+        if pd.api.types.is_bool_dtype(data[colonne]):
+            configuration[colonne] = (
+                st.column_config.CheckboxColumn(
+                    str(colonne),
+                    alignment="center"
+                )
+            )
+
+        elif pd.api.types.is_numeric_dtype(data[colonne]):
+            configuration[colonne] = (
+                st.column_config.NumberColumn(
+                    str(colonne),
+                    alignment="center"
+                )
+            )
+
+        elif pd.api.types.is_datetime64_any_dtype(data[colonne]):
+            configuration[colonne] = (
+                st.column_config.DatetimeColumn(
+                    str(colonne),
+                    alignment="center"
+                )
+            )
+
+        else:
+            configuration[colonne] = (
+                st.column_config.TextColumn(
+                    str(colonne),
+                    alignment="center"
+                )
+            )
+
+    # Récupérer une configuration personnalisée si elle existe
+    configuration_personnalisee = kwargs.pop(
+        "column_config",
+        {}
+    )
+
+    configuration.update(
+        configuration_personnalisee
+    )
+
+    st.dataframe(
+        data,
+        column_config=configuration,
+        **kwargs
+    )
