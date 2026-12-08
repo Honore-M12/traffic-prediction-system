@@ -1,3 +1,4 @@
+
 from pathlib import Path
 import sys
 
@@ -27,10 +28,11 @@ sys.path.insert(0, str(RACINE / "dashboard"))
 
 from style import (
     appliquer_style,
+    appliquer_style_plotly,
     afficher_menu,
     afficher_banniere,
     titre_section,
-    afficher_tableau_centre,
+    afficher_tableau_centre
 )
 
 appliquer_style()
@@ -52,10 +54,12 @@ st.markdown(
 
     div[data-testid="stMetricLabel"] {
         font-size: 13px;
+        color: #263A50 !important;
     }
 
     div[data-testid="stMetricValue"] {
         font-size: 29px;
+        color: #173B55 !important;
     }
 
     div[data-testid="stMetricDelta"] {
@@ -479,6 +483,8 @@ fig_comparaison.update_traces(
     cliponaxis=False
 )
 
+appliquer_style_plotly(fig_comparaison)
+
 st.plotly_chart(
     fig_comparaison,
     use_container_width=True
@@ -548,6 +554,8 @@ with col1:
         paper_bgcolor="white"
     )
 
+    appliquer_style_plotly(fig_attente)
+
     st.plotly_chart(
         fig_attente,
         use_container_width=True
@@ -603,6 +611,8 @@ with col2:
         plot_bgcolor="white",
         paper_bgcolor="white"
     )
+
+    appliquer_style_plotly(fig_files)
 
     st.plotly_chart(
         fig_files,
@@ -663,6 +673,8 @@ fig_trafic.update_layout(
     plot_bgcolor="white",
     paper_bgcolor="white"
 )
+
+appliquer_style_plotly(fig_trafic)
 
 st.plotly_chart(
     fig_trafic,
@@ -733,6 +745,8 @@ with col1:
         paper_bgcolor="white"
     )
 
+    appliquer_style_plotly(fig_vert)
+
     st.plotly_chart(
         fig_vert,
         use_container_width=True
@@ -788,6 +802,8 @@ with col2:
         plot_bgcolor="white",
         paper_bgcolor="white"
     )
+
+    appliquer_style_plotly(fig_cycle)
 
     st.plotly_chart(
         fig_cycle,

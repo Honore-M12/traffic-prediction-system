@@ -1,7 +1,80 @@
+
+import plotly.io as pio
 import pandas as pd
 import streamlit as st
 import base64
 from pathlib import Path
+
+
+# =========================================================
+# THEME PLOTLY GLOBAL - SMART TRAFFIC
+# =========================================================
+
+pio.templates["smart_traffic"] = pio.templates["plotly_white"]
+
+pio.templates["smart_traffic"].layout.update(
+    font=dict(
+        family="Arial",
+        size=12,
+        color="#263A50"
+    ),
+    title=dict(
+        font=dict(
+            family="Arial",
+            size=15,
+            color="#173B55"
+        )
+    ),
+    xaxis=dict(
+        tickfont=dict(
+            family="Arial",
+            size=11,
+            color="#526579"
+        ),
+        title=dict(
+            font=dict(
+                family="Arial",
+                size=12,
+                color="#263A50"
+            )
+        ),
+        linecolor="#CBD5DF",
+        gridcolor="#E8EDF2"
+    ),
+    yaxis=dict(
+        tickfont=dict(
+            family="Arial",
+            size=11,
+            color="#526579"
+        ),
+        title=dict(
+            font=dict(
+                family="Arial",
+                size=12,
+                color="#263A50"
+            )
+        ),
+        linecolor="#CBD5DF",
+        gridcolor="#E8EDF2"
+    ),
+    legend=dict(
+        font=dict(
+            family="Arial",
+            size=11,
+            color="#263A50"
+        )
+    ),
+    hoverlabel=dict(
+        bgcolor="white",
+        font=dict(
+            family="Arial",
+            size=12,
+            color="#263A50"
+        )
+    )
+)
+
+pio.templates.default = "smart_traffic"
 
 
 # =========================================================
@@ -38,10 +111,16 @@ CSS = """
    GENERAL
 ===================================================== */
 
+:root {
+    --text-color: #24364B !important;
+    --secondary-text-color: #526579 !important;
+}
+
 .stApp {
-    background: #F4F7FA;
-    color: #24364B;
+    background: #F4F7FA !important;
+    color: #24364B !important;
     font-family: Arial, sans-serif;
+    opacity: 1 !important;
 }
 
 .block-container {
@@ -63,13 +142,20 @@ footer {
     visibility: hidden;
 }
 
+[data-testid="stAppViewContainer"],
+[data-testid="stMain"],
+[data-testid="stMainBlockContainer"] {
+    color: #24364B !important;
+    opacity: 1 !important;
+}
+
 
 /* =====================================================
    SIDEBAR
 ===================================================== */
 
 [data-testid="stSidebar"] {
-    background: #102A43;
+    background: #102A43 !important;
     border-right: 1px solid #25435D;
 }
 
@@ -134,7 +220,7 @@ footer {
 }
 
 .brand-subtitle {
-    color: #A9BED0;
+    color: #C2D3E0;
     font-size: 10px;
     margin-left: 49px;
     margin-top: -3px;
@@ -146,7 +232,7 @@ footer {
 ===================================================== */
 
 .nav-heading {
-    color: #91A9BE;
+    color: #B2C5D6;
     font-size: 9px;
     font-weight: 700;
     letter-spacing: 1.2px;
@@ -159,9 +245,10 @@ footer {
     border-radius: 7px;
     padding: 11px 10px;
     margin: 4px 0;
-    color: white;
+    color: white !important;
     font-size: 12px;
     font-weight: 650;
+    opacity: 1 !important;
 }
 
 [data-testid="stSidebar"] [data-testid="stPageLink"] {
@@ -176,12 +263,14 @@ footer {
 }
 
 [data-testid="stSidebar"] [data-testid="stPageLink"] p {
-    color: #D6E2ED !important;
+    color: #E4EDF5 !important;
     font-size: 12px;
+    opacity: 1 !important;
 }
 
 [data-testid="stSidebar"] [data-testid="stPageLink"] svg {
     color: #80BFC8 !important;
+    opacity: 1 !important;
 }
 
 
@@ -193,7 +282,7 @@ footer {
     border-top: 1px solid rgba(255,255,255,0.14);
     padding: 15px 8px;
     margin-top: 28px;
-    color: #A9BED0;
+    color: #C2D3E0;
     font-size: 10px;
     line-height: 1.8;
 }
@@ -279,7 +368,7 @@ footer {
 }
 
 .hero-description {
-    color: #D7E6EF;
+    color: #E5F0F6;
     font-size: 12px;
     margin: 0;
 }
@@ -298,7 +387,7 @@ footer {
 }
 
 .section-subtitle {
-    color: #8192A5;
+    color: #526579;
     font-size: 11px;
     margin-bottom: 14px;
 }
@@ -311,11 +400,25 @@ footer {
 .stMultiSelect label,
 .stSelectbox label,
 .stDateInput label,
+.stTimeInput label,
+.stNumberInput label,
 .stSlider label,
-.stRadio label {
-    color: #43566A;
+.stRadio label,
+.stCheckbox label,
+.stTextInput label,
+.stTextArea label {
+    color: #344B63 !important;
     font-size: 11px;
     font-weight: 600;
+    opacity: 1 !important;
+}
+
+[data-testid="stWidgetLabel"],
+[data-testid="stWidgetLabel"] *,
+[data-testid="stWidgetLabel"] p {
+    color: #344B63 !important;
+    opacity: 1 !important;
+    font-weight: 600 !important;
 }
 
 [data-testid="stMultiSelect"] [data-baseweb="tag"] {
@@ -326,6 +429,12 @@ footer {
 [data-baseweb="input"],
 [data-baseweb="select"] > div {
     border-radius: 7px !important;
+}
+
+[data-baseweb="input"] input,
+[data-baseweb="select"] *,
+[data-baseweb="textarea"] textarea {
+    opacity: 1 !important;
 }
 
 
@@ -396,25 +505,28 @@ footer {
     color: #D9534F;
 }
 
+
 /* Bouton de téléchargement */
 
 [data-testid="stDownloadButton"] button {
-    background: #20A99F;
-    color: white;
+    background: #20A99F !important;
+    color: white !important;
     border: none;
     border-radius: 8px;
     font-weight: 600;
+    opacity: 1 !important;
 }
 
 [data-testid="stDownloadButton"] button:hover {
-    background: #168E88;
-    color: white;
+    background: #168E88 !important;
+    color: white !important;
 }
 
 .kpi-label {
-    color: #718398;
+    color: #526579;
     font-size: 10px;
     font-weight: 600;
+    opacity: 1;
 }
 
 .kpi-value {
@@ -422,12 +534,14 @@ footer {
     font-size: 24px;
     font-weight: 750;
     line-height: 1.3;
+    opacity: 1;
 }
 
 .kpi-foot {
-    color: #91A0AF;
+    color: #66788A;
     font-size: 9px;
     margin-top: 6px;
+    opacity: 1;
 }
 
 
@@ -441,6 +555,18 @@ footer {
     border-radius: 10px;
     padding: 5px;
     box-shadow: 0 3px 10px rgba(29,55,80,0.035);
+}
+
+/* Texte internes des graphiques Plotly */
+[data-testid="stPlotlyChart"] .xtick text,
+[data-testid="stPlotlyChart"] .ytick text,
+[data-testid="stPlotlyChart"] .g-xtitle text,
+[data-testid="stPlotlyChart"] .g-ytitle text,
+[data-testid="stPlotlyChart"] .legend text,
+[data-testid="stPlotlyChart"] .gtitle {
+    fill: #263A50 !important;
+    color: #263A50 !important;
+    opacity: 1 !important;
 }
 
 
@@ -464,6 +590,15 @@ footer {
     border-radius: 9px;
 }
 
+[data-testid="stMetricLabel"],
+[data-testid="stMetricLabel"] *,
+[data-testid="stMetricValue"],
+[data-testid="stMetricValue"] *,
+[data-testid="stMetricDelta"] {
+    color: #20364D !important;
+    opacity: 1 !important;
+}
+
 
 /* =====================================================
    FOOTER
@@ -474,9 +609,143 @@ footer {
     padding-top: 14px;
     margin-top: 30px;
     text-align: center;
-    color: #91A0AF;
+    color: #66788A;
     font-size: 9px;
     letter-spacing: 0.4px;
+    opacity: 1;
+}
+
+
+/* =====================================================
+   CORRECTION GLOBALE DE LA LISIBILITE
+===================================================== */
+
+/* Texte général */
+[data-testid="stMain"] p,
+[data-testid="stMain"] li,
+[data-testid="stMain"] label,
+[data-testid="stMain"] small,
+[data-testid="stMain"] h1,
+[data-testid="stMain"] h2,
+[data-testid="stMain"] h3,
+[data-testid="stMain"] h4,
+[data-testid="stMain"] h5,
+[data-testid="stMain"] h6,
+[data-testid="stMarkdownContainer"] p,
+[data-testid="stMarkdownContainer"] li {
+    color: #263A50 !important;
+    opacity: 1 !important;
+}
+
+/* Conserver les couleurs de la bannière */
+.hero .hero-eyebrow {
+    color: #80D3D1 !important;
+}
+
+.hero .hero-title {
+    color: #FFFFFF !important;
+}
+
+.hero .hero-description {
+    color: #E5F0F6 !important;
+}
+
+/* Conserver les couleurs des cartes KPI */
+.kpi-label {
+    color: #526579 !important;
+}
+
+.kpi-value {
+    color: #172D46 !important;
+}
+
+.kpi-foot {
+    color: #66788A !important;
+}
+
+/* Libellés des champs */
+[data-testid="stWidgetLabel"],
+[data-testid="stWidgetLabel"] *,
+[data-testid="stWidgetLabel"] p,
+.stSelectbox label,
+.stMultiSelect label,
+.stDateInput label,
+.stTimeInput label,
+.stNumberInput label,
+.stSlider label,
+.stRadio label,
+.stCheckbox label,
+.stTextInput label,
+.stTextArea label {
+    color: #344B63 !important;
+    opacity: 1 !important;
+    font-weight: 600 !important;
+}
+
+/* Texte secondaire et légendes */
+[data-testid="stCaptionContainer"],
+[data-testid="stCaptionContainer"] *,
+.stCaption,
+.stCaption * {
+    color: #526579 !important;
+    opacity: 1 !important;
+}
+
+/* Expandeurs */
+[data-testid="stExpander"] summary,
+[data-testid="stExpander"] summary *,
+[data-testid="stExpander"] [data-testid="stMarkdownContainer"] * {
+    color: #263A50 !important;
+    opacity: 1 !important;
+}
+
+/* Boutons */
+[data-testid="stMain"] button,
+[data-testid="stMain"] button * {
+    opacity: 1 !important;
+}
+
+/* Boutons de formulaire */
+[data-testid="stFormSubmitButton"] button {
+    background: #173B55 !important;
+    border: 1px solid #173B55 !important;
+    opacity: 1 !important;
+}
+
+[data-testid="stFormSubmitButton"] button,
+[data-testid="stFormSubmitButton"] button * {
+    color: #FFFFFF !important;
+    font-weight: 700 !important;
+    opacity: 1 !important;
+}
+
+[data-testid="stFormSubmitButton"] button:hover {
+    background: #168E88 !important;
+    border-color: #168E88 !important;
+}
+
+/* Alertes */
+[data-testid="stAlert"],
+[data-testid="stAlert"] * {
+    opacity: 1 !important;
+}
+
+/* Conservation du contraste de la sidebar */
+[data-testid="stSidebar"] [data-testid="stPageLink"] p {
+    color: #E4EDF5 !important;
+    opacity: 1 !important;
+}
+
+[data-testid="stSidebar"] .brand-name,
+[data-testid="stSidebar"] .sidebar-active {
+    color: #FFFFFF !important;
+    opacity: 1 !important;
+}
+
+[data-testid="stSidebar"] .brand-subtitle,
+[data-testid="stSidebar"] .nav-heading,
+[data-testid="stSidebar"] .sidebar-footer {
+    opacity: 1 !important;
 }
 
 </style>
@@ -555,7 +824,6 @@ def afficher_menu(page_active):
                     label=nom,
                     icon=icone
                 )
-
 
 
 # =========================================================
@@ -649,7 +917,7 @@ def styliser_graphique(
     """
 
     fig.update_layout(
-        template="plotly_white",
+        template="smart_traffic",
         title=dict(
             text=titre,
             font=dict(
@@ -667,8 +935,8 @@ def styliser_graphique(
         ),
         font=dict(
             family="Arial",
-            size=11,
-            color="#6F8193"
+            size=12,
+            color="#263A50"
         ),
         xaxis_title="",
         yaxis_title=titre_y,
@@ -684,15 +952,45 @@ def styliser_graphique(
 
     fig.update_xaxes(
         showgrid=False,
-        linecolor="#E5EAF0"
+        linecolor="#CBD5DF",
+        tickfont=dict(
+            family="Arial",
+            size=11,
+            color="#526579"
+        ),
+        title_font=dict(
+            family="Arial",
+            size=12,
+            color="#263A50"
+        )
     )
 
     fig.update_yaxes(
-        gridcolor="#EAF0F5",
-        zeroline=False
+        gridcolor="#E8EDF2",
+        linecolor="#CBD5DF",
+        zeroline=False,
+        tickfont=dict(
+            family="Arial",
+            size=11,
+            color="#526579"
+        ),
+        title_font=dict(
+            family="Arial",
+            size=12,
+            color="#263A50"
+        )
+    )
+
+    fig.update_annotations(
+        font=dict(
+            family="Arial",
+            size=11,
+            color="#263A50"
+        )
     )
 
     return fig
+
 
 # =========================================================
 # TABLEAUX CENTRÉS
@@ -754,3 +1052,82 @@ def afficher_tableau_centre(data, **kwargs):
         column_config=configuration,
         **kwargs
     )
+
+
+# =========================================================
+# CORRECTION DES COULEURS DES GRAPHIQUES PLOTLY
+# =========================================================
+
+def appliquer_style_plotly(fig):
+    """Force des couleurs lisibles sur tous les textes Plotly."""
+
+    fig.update_layout(
+        template="plotly_white",
+        font=dict(
+            family="Arial",
+            size=12,
+            color="#263A50"
+        ),
+        title_font=dict(
+            family="Arial",
+            size=15,
+            color="#173B55"
+        ),
+        legend=dict(
+            font=dict(
+                family="Arial",
+                size=11,
+                color="#263A50"
+            )
+        ),
+        hoverlabel=dict(
+            bgcolor="#FFFFFF",
+            font=dict(
+                family="Arial",
+                size=12,
+                color="#263A50"
+            )
+        ),
+        plot_bgcolor="#FFFFFF",
+        paper_bgcolor="#FFFFFF"
+    )
+
+    fig.update_xaxes(
+        tickfont=dict(
+            family="Arial",
+            size=11,
+            color="#526579"
+        ),
+        title_font=dict(
+            family="Arial",
+            size=12,
+            color="#263A50"
+        ),
+        linecolor="#CBD5DF",
+        gridcolor="#E8EDF2"
+    )
+
+    fig.update_yaxes(
+        tickfont=dict(
+            family="Arial",
+            size=11,
+            color="#526579"
+        ),
+        title_font=dict(
+            family="Arial",
+            size=12,
+            color="#263A50"
+        ),
+        linecolor="#CBD5DF",
+        gridcolor="#E8EDF2"
+    )
+
+    fig.update_annotations(
+        font=dict(
+            family="Arial",
+            size=11,
+            color="#263A50"
+        )
+    )
+
+    return fig
