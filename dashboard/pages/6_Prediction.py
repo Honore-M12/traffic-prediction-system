@@ -36,6 +36,90 @@ from style import (
 appliquer_style()
 afficher_menu("Prédiction")
 
+# ============================================================
+# STYLE DES INDICATEURS DE DONNÉES
+# ============================================================
+
+st.markdown(
+    """
+    <style>
+    /* Cartes des indicateurs */
+    [data-testid="stMetric"] {
+        background-color: #FFFFFF !important;
+        border: 1px solid #DCE5ED !important;
+        border-radius: 12px !important;
+        padding: 16px 20px !important;
+        box-shadow: 0 2px 8px rgba(20, 50, 75, 0.06);
+    }
+
+    /* Libellés */
+    [data-testid="stMetricLabel"],
+    [data-testid="stMetricLabel"] p {
+        color: #526579 !important;
+        opacity: 1 !important;
+        font-size: 14px !important;
+        font-weight: 600 !important;
+    }
+
+    /* Valeurs */
+    [data-testid="stMetricValue"],
+    [data-testid="stMetricValue"] div {
+        color: #17324D !important;
+        opacity: 1 !important;
+        font-size: 29px !important;
+        font-weight: 700 !important;
+    }
+    </style>
+    """,
+    unsafe_allow_html=True
+)
+
+st.markdown(
+    """
+    <style>
+    /* Tous les libellés des champs */
+    [data-testid="stWidgetLabel"],
+    [data-testid="stWidgetLabel"] p,
+    [data-testid="stWidgetLabel"] label,
+    .stDateInput label,
+    .stTimeInput label,
+    .stNumberInput label,
+    .stSelectbox label,
+    .stCheckbox label,
+    .stRadio label {
+        color: #263F58 !important;
+        opacity: 1 !important;
+        font-weight: 600 !important;
+    }
+
+    /* Libellés des cases à cocher */
+    [data-testid="stCheckbox"] p {
+        color: #263F58 !important;
+        opacity: 1 !important;
+    }
+
+    /* Bouton de prédiction */
+    [data-testid="stFormSubmitButton"] button {
+        background-color: #173B55 !important;
+        border: 1px solid #173B55 !important;
+        border-radius: 8px !important;
+    }
+
+    [data-testid="stFormSubmitButton"] button p,
+    [data-testid="stFormSubmitButton"] button span {
+        color: #FFFFFF !important;
+        opacity: 1 !important;
+        font-weight: 700 !important;
+    }
+
+    [data-testid="stFormSubmitButton"] button:hover {
+        background-color: #20A99F !important;
+        border-color: #20A99F !important;
+    }
+    </style>
+    """,
+    unsafe_allow_html=True
+)
 
 # ============================================================
 # CHEMINS DES FICHIERS

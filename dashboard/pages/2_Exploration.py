@@ -318,12 +318,18 @@ meteo = (
     .sort_values("debit_moyen")
 )
 
+# Étiquette de chaque barre : débit moyen + nombre de mesures
+meteo["etiquette"] = meteo.apply(
+    lambda ligne: f"{ligne['debit_moyen']:.0f}  ({ligne['nb_mesures']:,} mesures)".replace(",", " "),
+    axis=1,
+)
+
 fig_meteo = px.bar(
     meteo,
     x="debit_moyen",
     y="weather_condition",
     orientation="h",
-    text="debit_moyen",
+    text="etiquette",
     hover_data={
         "nb_mesures": True,
     },
@@ -331,7 +337,6 @@ fig_meteo = px.bar(
 )
 
 fig_meteo.update_traces(
-    texttemplate="%{text:.0f}",
     textposition="outside",
 )
 
@@ -346,7 +351,7 @@ fig_meteo.update_xaxes(
     title="Véhicules / 5 min",
     range=[
         0,
-        meteo["debit_moyen"].max() * 1.15,
+        meteo["debit_moyen"].max() * 1.45,
     ],
 )
 

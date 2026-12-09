@@ -1,3 +1,4 @@
+
 from pathlib import Path
 import sys
 
@@ -27,9 +28,11 @@ sys.path.insert(0, str(RACINE / "dashboard"))
 
 from style import (
     appliquer_style,
+    appliquer_style_plotly,
     afficher_menu,
     afficher_banniere,
-    titre_section
+    titre_section,
+    afficher_tableau_centre
 )
 
 appliquer_style()
@@ -51,10 +54,12 @@ st.markdown(
 
     div[data-testid="stMetricLabel"] {
         font-size: 13px;
+        color: #263A50 !important;
     }
 
     div[data-testid="stMetricValue"] {
         font-size: 29px;
+        color: #173B55 !important;
     }
 
     div[data-testid="stMetricDelta"] {
@@ -478,6 +483,8 @@ fig_comparaison.update_traces(
     cliponaxis=False
 )
 
+appliquer_style_plotly(fig_comparaison)
+
 st.plotly_chart(
     fig_comparaison,
     use_container_width=True
@@ -547,6 +554,8 @@ with col1:
         paper_bgcolor="white"
     )
 
+    appliquer_style_plotly(fig_attente)
+
     st.plotly_chart(
         fig_attente,
         use_container_width=True
@@ -602,6 +611,8 @@ with col2:
         plot_bgcolor="white",
         paper_bgcolor="white"
     )
+
+    appliquer_style_plotly(fig_files)
 
     st.plotly_chart(
         fig_files,
@@ -662,6 +673,8 @@ fig_trafic.update_layout(
     plot_bgcolor="white",
     paper_bgcolor="white"
 )
+
+appliquer_style_plotly(fig_trafic)
 
 st.plotly_chart(
     fig_trafic,
@@ -732,6 +745,8 @@ with col1:
         paper_bgcolor="white"
     )
 
+    appliquer_style_plotly(fig_vert)
+
     st.plotly_chart(
         fig_vert,
         use_container_width=True
@@ -788,9 +803,39 @@ with col2:
         paper_bgcolor="white"
     )
 
+    appliquer_style_plotly(fig_cycle)
+
     st.plotly_chart(
         fig_cycle,
         use_container_width=True
+    )
+
+
+# ============================================================
+# VISUALISATION DE LA SIMULATION SUMO
+# ============================================================
+
+titre_section("Visualisation de la simulation SUMO")
+
+st.markdown(
+    "Visualisez le comportement des feux de circulation "
+    "et l'évolution du trafic pendant la simulation."
+)
+
+video_path = (
+    Path(__file__).resolve().parents[1]
+    / "assets"
+    / "videos"
+    / "Simulation_feux.mp4"
+)
+
+if video_path.exists():
+    st.video(str(video_path))
+else:
+    st.warning(
+        "Vidéo introuvable. Placez le fichier "
+        "'Simulation_feux.mp4' dans le dossier "
+        "'dashboard/assets/videos/'."
     )
 
 
@@ -836,7 +881,7 @@ tableau["Heure"] = tableau["Heure"].dt.strftime(
     "%d/%m/%Y %H:%M"
 )
 
-st.dataframe(
+afficher_tableau_centre(
     tableau,
     use_container_width=True,
     hide_index=True,

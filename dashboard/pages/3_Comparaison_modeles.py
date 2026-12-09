@@ -8,7 +8,8 @@ from style import (
     afficher_menu,
     afficher_banniere,
     titre_section,
-    carte_kpi
+    carte_kpi,
+    afficher_tableau_centre
 )
 
 
@@ -416,7 +417,7 @@ st.caption(
 # =========================================================
 
 titre_section(
-    "Classement des modèles",
+    "Classement des modèles :",
     f"Classement selon le critère sélectionné : {ranking_metric}."
 )
 
@@ -451,30 +452,43 @@ if "score_pondere" in tableau.columns:
     )
     colonnes.append("Score pondéré")
 
-st.dataframe(
+afficher_tableau_centre(
     tableau[colonnes],
     use_container_width=True,
     hide_index=True,
     column_config={
+        "Algorithme": st.column_config.TextColumn(
+            "Algorithme",
+            alignment="center"
+        ),
+        "Statut": st.column_config.TextColumn(
+            "Statut",
+            alignment="center"
+        ),
         "Rang": st.column_config.NumberColumn(
             "Rang",
-            format="%d"
+            format="%d",
+            alignment="center"
         ),
         "MAE": st.column_config.NumberColumn(
             "MAE",
-            format="%.2f"
+            format="%.2f",
+            alignment="center"
         ),
         "RMSE": st.column_config.NumberColumn(
             "RMSE",
-            format="%.2f"
+            format="%.2f",
+            alignment="center"
         ),
         "R²": st.column_config.NumberColumn(
             "R²",
-            format="%.4f"
+            format="%.4f",
+            alignment="center"
         ),
         "Score pondéré": st.column_config.NumberColumn(
             "Score pondéré",
-            format="%.2f"
+            format="%.2f",
+            alignment="center"
         )
     }
 )
@@ -497,22 +511,29 @@ if afficher_baselines and not df_baselines.empty:
         columns={"R2": "R²"}
     )
 
-    st.dataframe(
+    afficher_tableau_centre(
         baselines,
         use_container_width=True,
         hide_index=True,
         column_config={
+            "Modèle": st.column_config.TextColumn(
+                "Modèle",
+                alignment="center"
+            ),
             "MAE": st.column_config.NumberColumn(
                 "MAE",
-                format="%.2f"
+                format="%.2f",
+                alignment="center"
             ),
             "RMSE": st.column_config.NumberColumn(
                 "RMSE",
-                format="%.2f"
+                format="%.2f",
+                alignment="center"
             ),
             "R²": st.column_config.NumberColumn(
                 "R²",
-                format="%.4f"
+                format="%.4f",
+                alignment="center"
             )
         }
     )
@@ -562,7 +583,7 @@ if not modele_multicritere.empty:
     ):
         st.info(
             "La sélection multicritère repose sur plusieurs indicateurs "
-            f"de performance. Le score obtenu est de "
+            "de performance. Le score obtenu est de "
             f"{modele_choisi['score_pondere']:.2f}/100."
         )
 

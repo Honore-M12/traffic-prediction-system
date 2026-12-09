@@ -253,7 +253,7 @@ with a1:
         f"{part_fluide:.1f} %",
         "Part des observations",
         icone="●",
-        couleur="teal",
+        couleur="vert",
     )
 
 with a2:
@@ -262,7 +262,7 @@ with a2:
         f"{part_dense:.1f} %",
         "Part des observations",
         icone="●",
-        couleur="blue",
+        couleur="orange",
     )
 
 with a3:
@@ -270,8 +270,8 @@ with a3:
         "Congestion",
         f"{part_congestion:.1f} %",
         "Part des observations",
-        icone="●",
-        couleur="purple",
+        icone="▲",
+        couleur="rouge",
     )
 
 
@@ -356,8 +356,41 @@ st.plotly_chart(
 
 
 # =========================================================
+# EXPORT DES DONNÉES FILTRÉES
+# =========================================================
+
+titre_section(
+    "Export des données",
+    "Télécharger les mesures correspondant aux filtres sélectionnés.",
+)
+
+colonnes_export = [
+    "datetime",
+    "traffic_flow",
+    "speed_kmh",
+    "jour_nom",
+    "hour",
+    "is_weekend",
+    "temp_celsius",
+    "precip_mm",
+    "weather_condition",
+]
+
+fichier_csv = df[colonnes_export].to_csv(index=False).encode("utf-8")
+
+st.download_button(
+    label="Télécharger les données filtrées (CSV)",
+    data=fichier_csv,
+    file_name=f"trafic_{date_debut:%Y%m%d}_{date_fin:%Y%m%d}.csv",
+    mime="text/csv",
+    icon=":material/download:",
+)
+
+
+# =========================================================
 # 12. PIED DE PAGE
 # =========================================================
+
 
 st.markdown(
     """
