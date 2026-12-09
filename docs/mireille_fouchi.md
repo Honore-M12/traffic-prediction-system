@@ -241,6 +241,11 @@ Si l'environnement porte le nom `.venv` :
 ```bash
 source .venv/bin/activate
 ```
+Dans Git Bash :
+
+```bash
+source venv/Scripts/activate
+```
 
 Installer les dépendances du projet si cela n'a pas déjà été fait :
 
