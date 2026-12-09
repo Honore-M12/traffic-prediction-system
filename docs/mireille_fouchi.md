@@ -134,7 +134,7 @@ Les variables saisies doivent rester cohérentes avec celles attendues par la ch
 
 Le dashboard réunit deux ensembles de données qui n'ont pas le même rôle.
 
-### 3.1 Données historiques — travail d'Honoré
+### 3.1 Données historiques : travail d'Honoré
 
 Les pages d'analyse et de prédiction s'appuient sur le jeu de données historique préparé par Honoré.
 
@@ -145,7 +145,7 @@ Les pages d'analyse et de prédiction s'appuient sur le jeu de données historiq
 
 Les fichiers préparés se trouvent dans `data/processed/`.
 
-### 3.2 Résultats de simulation — travail de Godwin
+### 3.2 Résultats de simulation : travail de Godwin
 
 La page de régulation exploite les résultats de simulation SUMO fournis par Godwin.
 
@@ -156,7 +156,7 @@ La page de régulation exploite les résultats de simulation SUMO fournis par Go
 
 Ces résultats sont distincts des données historiques utilisées dans les autres pages. Il ne faut donc pas confondre la période historique de février à mai avec la période des simulations de régulation.
 
-### 3.3 Résultats du Machine Learning — travail de Joel
+### 3.3 Résultats du Machine Learning : travail de Joel
 
 Les pages consacrées à la comparaison et à l'analyse des modèles utilisent les résultats produits par le volet Machine Learning.
 
