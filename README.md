@@ -1,261 +1,397 @@
-# Régulation des feux : module de décision et simulation SUMO
+# Traffic Prediction System
 
-Partie « Régulation et simulation » du projet de régulation intelligente des feux.
+**Régulation intelligente des feux de circulation par prédiction du trafic**
 
-- **Module de décision** (`regulation/decision.py`) : transforme le débit prévu en durées de vert, avec vert minimum, vert maximum et temps de dégagement.
-- **Simulation SUMO** : un **carrefour à feux sur un axe fictif**, même trafic rejoué avec un **cycle fixe** puis avec la **régulation IA** (feux pilotés par TraCI).
-- **Livrables** : `results/simulation.csv`, `results/simulation_summary.csv` et la fonction `predict_green_time()` (page 6 du dashboard).
+Projet du module *Artificial Intelligence and Big Data* — ENSA Marrakech, RSSP-5, année universitaire 2026 – 2027.
+Encadrant : Pr. Hamada El Kabtane.
 
-> **État des résultats** : les chiffres de la section « Résultats » ont été obtenus avec le prédicteur « persistance » (débit des 5 minutes précédentes) sur 3 journées. **Le run final avec le modèle de Joel sur les 18 journées est à relancer** (voir « Validation finale »), puis les tableaux sont à remplacer par ses chiffres.
+![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
+![SUMO](https://img.shields.io/badge/SUMO-1.28.0-2E7D32)
+![scikit-learn](https://img.shields.io/badge/scikit--learn-1.9.1-F7931E?logo=scikit-learn&logoColor=white)
+![Streamlit](https://img.shields.io/badge/Streamlit-dashboard-FF4B4B?logo=streamlit&logoColor=white)
+
+Un feu à cycle fixe applique le même programme à l'heure de pointe, la nuit ou un jour férié. Ce projet part de la question suivante :
+
+> Comment prédire le trafic à partir de données historiques, et utiliser cette prédiction pour réguler les feux plus efficacement qu'un cycle fixe ?
+
+Le dépôt contient la chaîne complète, de la mesure à l'écran : préparation des données, comparaison de huit modèles de prédiction, module de décision sous contraintes de sécurité, simulation SUMO et tableau de bord interactif.
+
+## Sommaire
+
+- [Résultats clés](#résultats-clés)
+- [Architecture](#architecture)
+- [Structure du dépôt](#structure-du-dépôt)
+- [Installation](#installation)
+- [Utilisation](#utilisation)
+- [Fonctionnement de chaque composant](#fonctionnement-de-chaque-composant)
+- [Résultats détaillés](#résultats-détaillés)
+- [Limites](#limites)
+- [Reproductibilité](#reproductibilité)
+- [Documentation](#documentation)
+- [Données et références](#données-et-références)
+- [Équipe](#équipe)
+
+## Résultats clés
+
+| | Résultat |
+|---|---|
+| **Modèle retenu** | Régression linéaire (choisie parmi 8 modèles par grille pondérée) |
+| **Prédiction** | Débit des 5 prochaines minutes, MAE 19,99 véhicules / 5 min, soit environ 4,9 % du trafic |
+| **Gain sur la persistance** | −13,1 % d'erreur sur le jeu de test (−13,6 % sur la validation) |
+| **Temps d'attente** | 12,25 s → 8,06 s par véhicule, **−34,3 %** face à un cycle fixe de 90 s (18 journées simulées) |
+| **Face au meilleur cycle fixe** | Gain d'environ **8 à 12 %** seulement (meilleur cycle fixe testé : 55 s) |
+| **Coût** | Nombre d'arrêts par véhicule **+14 %** |
+| **Domaine d'usage** | Moins bon que le cycle fixe quand l'axe est saturé (2 700 véh/h au pic) |
+
+Les deux chiffres (34 % et 8 à 12 %) doivent toujours être cités ensemble. Tous les résultats viennent d'une simulation sur un carrefour fictif, sans validation sur site réel (voir [Limites](#limites)).
+
+## Architecture
+
+Le système est une chaîne de composants indépendants qui ne communiquent que par des fichiers aux formats documentés. Un composant peut être modifié sans casser les autres tant qu'il respecte le format convenu.
+
+![Architecture globale](docs/img/architecture.png)
+
+| Composant | Lit | Produit |
+|---|---|---|
+| Préparation des données | Données brutes | `train.csv`, `val.csv`, `test.csv` |
+| Modèle de prédiction | Les trois fichiers ci-dessus | `models/best_model.pkl`, `results/metrics*.csv`, `results/predictions_test.csv`, `results/feature_importance.csv` |
+| Module de décision | Le débit prévu | Durées de vert |
+| Simulation SUMO | Le trafic, le modèle, le module de décision | `results/simulation.csv`, `results/simulation_summary.csv` |
+| Tableau de bord | Tous les fichiers de résultats et le modèle | Pages interactives |
+
+La source de prédiction utilisée par la simulation est interchangeable : modèle appris, persistance, prévision parfaite ou fichier de prédictions. Cela permet de tester ce que la prévision apporte réellement à la régulation.
+
+## Structure du dépôt
+
+```
+traffic-prediction-system/
+├── data/
+│   ├── raw/                  traffic_weather_full2020.csv (jeu brut Kaggle, 17 colonnes)
+│   └── processed/            dataset_A_cleaned.csv, train.csv, val.csv, test.csv
+├── notebooks/
+│   ├── 01_analyse_et_nettoyage.ipynb   préparation des données
+│   └── 03_models.ipynb                 8 modèles, comparaison, sélection, export
+├── src/
+│   └── features.py           variables, pipeline, charger_donnees_modele(), construire_entree(), RegresseurBorne
+├── models/
+│   ├── best_model.pkl        modèle final (pipeline complète, un seul fichier)
+│   └── model_info.json       colonnes d'entrée, conventions, performances, versions, seuils
+├── regulation/
+│   ├── config.py             tous les paramètres et hypothèses, commentés
+│   ├── decision.py           module de décision, predict_green_time()
+│   ├── predictors.py         sources de prédiction (modèle, persistance, CSV)
+│   ├── features.py           préparation des colonnes d'entrée du modèle
+│   ├── network.py            construction du réseau SUMO
+│   ├── demand.py             débit du dataset -> véhicules SUMO
+│   ├── run_sumo.py           simulation cycle fixe contre régulation adaptative (TraCI)
+│   ├── visualiser.py         deux fenêtres sumo-gui côte à côte
+│   ├── indicators.py         calcul des indicateurs
+│   └── check_model.py        vérification du modèle rechargé
+├── sumo_scenario/            réseau SUMO du carrefour fictif (c.net.xml, ...)
+├── dashboard/
+│   ├── app.py                page d'accueil
+│   ├── donnees.py, style.py  chargement des données (cache), style commun
+│   ├── pages/                2_Exploration, 3_Comparaison_modeles, 4_Meilleur_modele,
+│   │                         5_Regulation_feux, 6_Prediction
+│   └── assets/               icône et vidéo de la simulation
+├── results/                  sorties du modèle et de la simulation (CSV, figure)
+├── result_view/              indicateurs du créneau visualisé dans sumo-gui
+├── docs/                     rapport, présentation et fiches par composant
+├── test_decision.py          test des bornes de sécurité du module de décision
+└── requirements.txt
+```
 
 ## Installation
 
-Prérequis : Python 3.12, SUMO 1.28 (variable `SUMO_HOME` définie, c'est le cas avec l'installateur Windows).
+**Prérequis**
 
-```powershell
-pip install -r requirements.txt
-pip install scikit-learn==1.9.1
+- Python 3.12
+- SUMO 1.28 avec la variable d'environnement `SUMO_HOME` définie. Nécessaire uniquement pour la simulation et la visualisation sumo-gui ; le dashboard et le modèle n'en ont pas besoin.
+
+**Étapes**
+
+```bash
+git clone https://github.com/Honore-M12/traffic-prediction-system.git
+cd traffic-prediction-system
+
+python -m venv .venv
+source .venv/bin/activate          # Windows : .venv\Scripts\activate
+
+pip install -r requirements.txt    # modèle, régulation, simulation
+pip install streamlit plotly       # dashboard
+pip install matplotlib seaborn xgboost lightgbm jupyter   # notebooks seulement
 ```
 
-La version de scikit-learn doit être celle de Joel (indiquée dans `models/model_info.json`) pour recharger le `.pkl`.
+La version de scikit-learn est fixée à `1.9.1` : un modèle sauvegardé ne se recharge de façon fiable qu'avec les versions qui l'ont produit (enregistrées dans `models/model_info.json`).
 
-**Le dossier `src/` de Joel est indispensable.** Le `.pkl` fait référence à `src/features.py` (classe `RegresseurBorne`, variables cycliques). Dans le dépôt, `src/` est déjà à la racine, à côté de `regulation/` : il suffit de lancer toutes les commandes depuis cette racine. Dans un dossier de test à part, copier son dossier `src/` à côté de `regulation/`.
+**Toutes les commandes se lancent depuis la racine du dépôt.** Le fichier `best_model.pkl` fait référence à `src/features.py`, qui doit donc rester importable depuis la racine.
 
-## Lancer la simulation
+## Utilisation
 
-À exécuter à la racine du dépôt (là où se trouve le dossier `regulation/`).
+### Lancer le tableau de bord
 
-```powershell
-# 1. Test rapide, sans modèle (prédiction = débit des 5 minutes précédentes)
+```bash
+streamlit run dashboard/app.py
+```
+
+Six pages : accueil (indicateurs clés et filtres), exploration des données, comparaison des modèles, qualité du meilleur modèle, régulation des feux (cycle fixe contre adaptative) et prédiction interactive.
+
+| Accueil | Prédiction interactive |
+|---|---|
+| ![Accueil du dashboard](docs/img/dashboard_accueil.png) | ![Page de prédiction](docs/img/dashboard_prediction.png) |
+
+Le dashboard ne recalcule rien de lourd : il lit les fichiers de `results/` et `models/`.
+
+### Lancer la simulation SUMO
+
+```bash
+# Test rapide, sans modèle (prédiction = débit des 5 minutes précédentes)
 python -m regulation.run_sumo --data data/processed/test.csv
 
-# 2. Avec les prédictions déjà produites par Joel
-python -m regulation.run_sumo --data data/processed/test.csv --predictor csv --predictions results/predictions_test.csv
-
-# 3. Validation finale : avec le modèle sauvegardé
-python -m regulation.run_sumo --data data/processed/test.csv --predictor model --model-info models/model_info.json
+# Avec le modèle sauvegardé, sur les 18 journées de test (30 à 40 minutes)
+python -m regulation.run_sumo --data data/processed/test.csv \
+  --predictor model --model-info models/model_info.json --days all --rebuild-net
 ```
-
-Options utiles :
 
 | Option | Rôle |
 |---|---|
-| `--days 2020-05-19,2020-05-23` | journées à simuler (défaut : un mardi et un samedi) ; `--days all` simule les 18 journées complètes (long) |
-| `--peak-vph 1500` | demande de l'axe principal au pic du dataset (défaut 2100 véh/h) |
-| `--fixed-green 34 --fixed-side-green 16` | verts du cycle fixe de référence (défaut 56 s axe / 24 s rues latérales, cycle 90 s) |
-| `--offset 35` | seulement si `N_JUNCTIONS` > 1 dans `config.py` : décalage entre deux carrefours, en secondes |
+| `--predictor` | `persistence` (défaut), `oracle` (prévision parfaite), `csv` (avec `--predictions`) ou `model` (avec `--model-info`) |
+| `--days 2020-05-19,2020-05-23` | journées à simuler ; `all` pour les 18 journées |
+| `--peak-vph 1500` | demande de l'axe principal au pic (défaut 2 100 véh/h) |
+| `--fixed-green 34 --fixed-side-green 16` | verts du cycle fixe de référence (défaut 56 s / 24 s, cycle 90 s) |
 | `--seed 42` | graine (résultats identiques à chaque lancement) |
-| `--gui` | ouvre `sumo-gui` pour voir la simulation (non testé dans l'environnement de développement, qui n'a pas d'écran) |
+| `--rebuild-net` | reconstruit le réseau SUMO |
+| `--gui` | ouvre sumo-gui |
 
-Durée : environ 2 minutes par journée simulée (cycle fixe + IA), donc 30 à 40 minutes pour `--days all`.
+Les sorties sont écrites dans `results/simulation.csv` (une ligne par tranche de 5 minutes) et `results/simulation_summary.csv` (indicateurs par journée et globaux).
 
-Avant la validation finale, vérifier que le modèle est bien rechargé et qu'il reproduit les résultats de Joel :
+### Visualiser la simulation dans sumo-gui
 
-```powershell
-python -m regulation.check_model --data data/processed/test.csv --model-info models/model_info.json --predictions results/predictions_test.csv
+```bash
+python -m regulation.visualiser --data data/processed/test.csv \
+  --predictor model --model-info models/model_info.json
 ```
 
-Ce contrôle recalcule le MAE sur `test.csv` et le compare à `performances_test.MAE` de `model_info.json` (19,99).
+Deux fenêtres côte à côte avancent sur exactement le même trafic : cycle fixe à gauche, régulation adaptative à droite. Les véhicules sont colorés selon leur temps d'attente (vert, jaune, rouge). Options principales : `--window 17:00-18:30`, `--day 2020-05-23`, `--delay 100`, `--successif`, `--headless`.
 
-**Les variables d'historique** (retards, moyennes glissantes sur 12 et 36 pas) sont calculées par la fonction de Joel `charger_donnees_modele`, à partir de `train.csv`, `val.csv` et `test.csv` qui doivent se trouver dans le **même dossier** que le fichier passé à `--data` (le début du test utilise la fin de la validation, comme à l'entraînement).
+### Vérifier le modèle
 
-## Utiliser `predict_green_time()` dans le dashboard
+```bash
+python -m regulation.check_model --data data/processed/test.csv \
+  --model-info models/model_info.json --predictions results/predictions_test.csv
+```
+
+Le contrôle recalcule la MAE sur `test.csv` : on doit retrouver **19,991**, avec un écart de 0 avec `results/predictions_test.csv`.
+
+### Tester le module de décision
+
+```bash
+python test_decision.py
+```
+
+Vérifie que les bornes de sécurité (verts de 10 à 60 s, cycle de 40 à 120 s) ne sont jamais dépassées pour tous les débits et toutes les heures, et que plus de trafic donne plus de vert à l'axe principal.
+
+### Utiliser la prédiction dans son propre code
 
 ```python
 from regulation.decision import predict_green_time
 
-# Cas 1 : le débit prévu est déjà connu
+# Débit prévu déjà connu
 predict_green_time({"hour": 17, "minute": 30, "predicted_flow": 740})
 
-# Cas 2 : on passe le modèle, qui calcule le débit à partir des conditions
+# Débit calculé par le modèle à partir de l'historique
 from regulation.predictors import ModelPredictor, load_model_info
 info = load_model_info("models/model_info.json")
 model = ModelPredictor("models/" + info["fichier"], info["variables_entree"])
-# historique : DataFrame des observations passées (au moins 36 lignes, pas de 5 min,
-# colonnes traffic_flow et speed_kmh), qui précèdent l'instant demandé
+# historique : DataFrame d'au moins 36 observations passées (pas de 5 min),
+# colonnes traffic_flow et speed_kmh
 predict_green_time({"historique": historique, "instant": "2020-05-19 17:30",
                     "temp_celsius": 18, "wind_speed_kmh": 10, "precip_mm": 0,
                     "weather_condition": "Fair", "ferie": False}, predictor=model)
 ```
 
-Retour :
+Retour : `predicted_flow`, `congestion_level` (`faible`, `moyen`, `élevé`) et `congestion_color`, `load_ratio`, `green_main_s` (axe principal), `green_secondary_s` (rue latérale), `clearance_s`, `cycle_s`, `offsets_s`.
 
-| Clé | Signification |
+Conventions à respecter : `week_day` va de 1 (lundi) à 7 (dimanche), donc `isoweekday()` et non `weekday()` ; le modèle exige au moins 36 observations d'historique ; `holidays` vaut 1 pour les jours fériés et pour tous les week-ends, comme dans le jeu de données.
+
+## Fonctionnement de chaque composant
+
+### 1. Données
+
+Jeu *US Traffic Data with Weather and Calendar* : 34 823 mesures toutes les 5 minutes, du 1er février au 31 mai 2020, sur un tronçon autoroutier de Los Angeles (capteurs PeMS), avec météo horaire et calendrier. Après nettoyage : 34 820 lignes, 9 colonnes conservées sur 17, unités SI, aucune valeur extrême supprimée.
+
+Découpage **chronologique** 70 / 15 / 15 (jamais mélangé) :
+
+| Fichier | Lignes | Période |
+|---|---|---|
+| `train.csv` | 24 374 | 1er février au 25 avril |
+| `val.csv` | 5 223 | 25 avril au 13 mai |
+| `test.csv` | 5 223 | 13 mai au 31 mai |
+
+Règle centrale : ne jamais utiliser le futur. Les variables d'historique ne regardent que le passé, et la vitesse mesurée au même instant que le débit est écartée (fuite de données).
+
+![Débit moyen journalier](docs/img/debit_journalier.png)
+
+Le confinement de 2020 crée un changement de régime : 502 véhicules / 5 min en février, 333 en avril. Les trois jeux n'ont donc pas le même niveau de trafic.
+
+### 2. Modèle de prédiction
+
+Huit modèles de six familles, comparés à trois références simples (persistance, moyenne par heure, moyenne globale) : régression linéaire, Decision Tree, Random Forest, XGBoost, LightGBM, KNN, SVM, MLP. Tous passent par la même pipeline, réglés par validation croisée temporelle. Le choix suit une grille pondérée fixée avant les résultats :
+
+| Critère | Poids |
 |---|---|
-| `predicted_flow` | débit prévu (véh / 5 min) |
-| `congestion_level` / `congestion_color` | `faible` / `moyen` / `élevé` et `vert` / `orange` / `rouge` |
-| `load_ratio` | taux de charge du carrefour (axe + rue latérale) |
-| `green_main_s`, `green_secondary_s` | vert de l'**axe principal** et des **rues latérales**, en secondes |
-| `clearance_s` | temps de dégagement après chaque vert (5 s) |
-| `cycle_s` | durée totale du cycle |
-| `offsets_s` | décalage de chaque carrefour (`[0]` avec un seul carrefour) |
+| Performance | 40 % |
+| Généralisation | 20 % |
+| Temps de prédiction | 15 % |
+| Robustesse | 15 % |
+| Interprétabilité | 5 % |
+| Temps d'entraînement | 5 % |
 
-**Page 6 : ce qu'il faut fournir.** Le modèle utilise l'historique récent du débit et de la vitesse : il faut au moins **36 observations passées** (3 heures, pas de 5 min) avant l'instant prédit. La page doit donc proposer un instant du jeu de données (l'historique est alors connu) et le transmettre avec la météo saisie. `predict_green_time` appelle pour cela `construire_entree` de Joel. D'après sa note, l'historique du débit représente environ 99 % de l'importance : **la météo saisie n'influencera pratiquement pas la prédiction.** Sans historique, la page peut aussi appeler `predict_green_time({"hour": ..., "predicted_flow": ...})` avec un débit déjà prévu.
+La régression linéaire arrive première dans les quatre pondérations testées (score d'environ 91 sur 100). Le classement est serré : LightGBM a une MAE un peu plus basse (écart de 2,8 %, statistiquement réel mais faible en pratique). Le modèle final est réentraîné sur train + validation et évalué une seule fois sur le test.
 
-## Logique de décision
+Importance des variables (permutation) : historique du débit 98,9 %, calendrier 1,1 %, vitesse passée et météo sans effet mesurable. Le trafic des 5 prochaines minutes se déduit donc du trafic des minutes précédentes.
 
-1. Le débit prévu est mis à l'échelle de l'axe principal : `FLOW_REF` = 800 véh/5 min correspond à `PEAK_MAIN_VPH` = 2100 véh/h.
-2. On en déduit la demande de la rue latérale selon l'heure (part de l'axe principal : hypothèse, voir plus bas), multipliée par une marge de prudence `SIDE_SAFETY` = 1,3 : le contrôleur ne mesure pas cette demande, il n'en connaît que la tendance horaire.
-3. On teste tous les cycles de 40 à 120 s (par pas de 5 s) et tous les partages du vert, et on garde celui qui **minimise le retard total estimé** : débit multiplié par le retard moyen (retard uniforme du HCM + retard de saturation), sur l'axe et sur la rue latérale.
-4. Les verts sont toujours entre **10 s** et **60 s**, le cycle entre **40 s** et **120 s**.
-5. Chaque vert est suivi de **5 s** de dégagement (jaune 4 s + tout-rouge 1 s).
-6. Le niveau de congestion utilise les seuils de Joel (`seuils_niveaux_trafic`) : **faible** jusqu'à 303, **moyen** jusqu'à 537, **élevé** au-delà (véh / 5 min).
+### 3. Module de décision
 
-Tous les paramètres sont dans `regulation/config.py`. Un appel à `decide_green` prend environ 0,5 ms.
+Pour chaque tranche de 5 minutes, il cherche le cycle et le partage du vert qui minimisent le retard total estimé (formule du retard uniforme du Highway Capacity Manual), dans des bornes de sécurité :
 
-## Simulation SUMO
-
-- **Réseau** (`regulation/network.py`) : un axe principal à **sens unique** (comme la série du dataset), 2 voies, 50 km/h, avec **un carrefour à feux** à 400 m de l'entrée. Une rue latérale à double sens (1 voie par sens, 200 m de chaque côté) croise l'axe. Tout le monde va tout droit. Feux à 2 phases : axe principal, rue latérale. (`N_JUNCTIONS` dans `config.py` permet d'ajouter d'autres carrefours coordonnés ; seule la version à 1 carrefour est validée.)
-- **Trafic** (`regulation/demand.py`) : le débit de chaque intervalle de 5 min est mis à l'échelle (axe principal), la demande de la rue latérale en découle, puis tout est converti en véhicules (arrivées de Poisson, graine fixe). **Le même fichier de véhicules sert au cycle fixe et à l'IA.**
-- **Contrôle** (`regulation/run_sumo.py`) : à chaque début de cycle, `decide_green()` donne les durées de vert, planifiées à la seconde près par TraCI. Le cycle fixe passe par le même code avec des durées constantes (56 s + 24 s + 2 × 5 s = 90 s).
-- **Indicateurs** (`regulation/indicators.py`) :
-
-| Indicateur | Définition |
+| Contrainte | Valeur |
 |---|---|
-| Temps d'attente moyen | `waitingTime` (arrêté, vitesse < 0,1 m/s) + délai éventuel avant d'entrer sur le réseau |
-| Longueur moyenne des files | véhicules à l'arrêt sur les 3 approches (axe, rue latérale nord et sud), relevés toutes les 5 s |
-| Vitesse moyenne | distance totale / temps de trajet total |
-| Nombre moyen d'arrêts | `waitingCount` de SUMO |
-| CO2 (optionnel) | émissions SUMO (HBEFA4), en g par véhicule |
+| Vert minimum | 10 s |
+| Vert maximum | 60 s |
+| Durée de cycle | 40 à 120 s |
+| Dégagement après chaque vert | 5 s (4 s de jaune, 1 s de tout-rouge) |
 
-Les véhicules sont rattachés à l'intervalle de 5 min où ils devaient partir. Après la fenêtre simulée, la simulation continue jusqu'à ce que le réseau soit vide.
+La demande de la rue latérale n'est pas mesurée : le contrôleur n'en connaît que la tendance horaire, majorée d'une marge de prudence (`SIDE_SAFETY` = 1,3). Tous les paramètres sont dans `regulation/config.py`.
 
-## Visualiser la simulation dans sumo-gui
+### 4. Simulation SUMO
 
-`run_sumo.py` lance SUMO sans fenêtre (plus rapide). Pour **voir l'impact de l'IA pendant la simulation**, `visualiser.py` simule un créneau court dans `sumo-gui` : **deux fenêtres côte à côte** avancent en même temps sur exactement le même trafic.
+Carrefour fictif construit à partir des données (qui ne décrivent qu'un tronçon, sans distinction de voies) : un axe principal à sens unique, 2 voies, 50 km/h, croisé par une rue latérale à double sens, un seul carrefour à feux, tout le monde va tout droit. Le débit du jeu de données est converti en véhicules (arrivées de Poisson, graine fixée). **Les deux scénarios reçoivent exactement le même fichier de véhicules** : l'écart mesuré vient de la seule régulation.
 
-```powershell
-python -m regulation.visualiser --data data/processed/test.csv --predictor model --model-info models/model_info.json
-```
+![Cycle fixe contre régulation adaptative dans SUMO](docs/img/sumo_cycle_fixe_vs_adaptatif.png)
 
-- **Fenêtre de gauche : cycle fixe. Fenêtre de droite : régulation IA.**
-- Les véhicules sont colorés selon leur temps d'attente (même code dans les deux fenêtres) : **vert** = ils roulent, **jaune** = ils attendent environ 15 s, **rouge** = ils attendent 30 s ou plus. Moins de rouge à droite = l'IA agit.
-- Un **compteur en direct** s'affiche dans le terminal chaque minute simulée : file d'attente, attente maximale, cycle de l'IA, et l'écart de file moyenne entre l'IA et le cycle fixe.
-- Un tableau d'indicateurs du créneau est écrit à la fin dans `results_view/indicateurs_creneau.csv`.
+Indicateurs : temps d'attente moyen (principal), longueur des files, vitesse moyenne, arrêts par véhicule, émissions de CO₂.
 
-Par défaut : mardi 19 mai 2020, créneau 07:30-09:00, précédé de 30 minutes de mise en route pour que l'axe soit déjà chargé.
+### 5. Tableau de bord
 
-| Option | Rôle |
-|---|---|
-| `--window 17:00-18:30` | créneau à regarder (HH:MM-HH:MM, par pas de 5 min) |
-| `--day 2020-05-23` | journée |
-| `--delay 100` | ralenti, en millisecondes par seconde simulée (défaut 40 ; 0 = pleine vitesse) |
-| `--successif` | les deux scénarios l'un après l'autre dans une seule fenêtre (véhicules jaunes puis bleus) |
-| `--colors scenario` | couleur par scénario (jaune = cycle fixe, bleu = IA) au lieu de la couleur d'attente |
-| `--scenario fixed` ou `ai` | un seul scénario, dans une seule fenêtre |
-| `--win-width 660 --win-height 620` | taille de chaque fenêtre (deux fenêtres de 660 px tiennent sur un écran de 1366 px) |
-| `--report-every 60` | secondes simulées entre deux lignes du compteur en direct |
-| `--screenshots 5` | enregistre une capture toutes les 5 minutes simulées dans `results_view/captures/` |
-| `--warmup 30` | minutes de mise en route avant le créneau |
-| `--focus J1` | zoom sur un carrefour (utile seulement si `N_JUNCTIONS` > 1) |
-| `--headless` | sans fenêtre (pour tester) |
+Application Streamlit et Plotly en six pages, avec filtres communs (période, jours, plages horaires, type de jour) et code couleur vert, orange, rouge pour le niveau de trafic (faible jusqu'à 303 véhicules / 5 min, moyen jusqu'à 537, élevé au-delà). La page de prédiction construit l'entrée du modèle avec `construire_entree`, interroge `best_model.pkl` et affiche le débit prévu avec son niveau de congestion. La page de régulation intègre la vidéo de la simulation.
 
-Les chiffres du créneau illustrent la simulation sur un créneau court ; la mesure officielle reste celle de `run_sumo.py`, sur des journées complètes. Il ne faut pas fermer les fenêtres avant la fin : le programme s'arrête alors proprement, sans résultats. Les deux fenêtres sont placées côte à côte en haut de l'écran ; si elles se chevauchent, réduire `--win-width`.
+## Résultats détaillés
 
-## Hypothèses
+### Prédiction (jeu de test, évalué une seule fois)
 
-Le dataset décrit un seul tronçon d'autoroute (débit cumulé), pas un carrefour urbain : le réseau ci-dessous est une **transposition**, le dataset fournit le volume et son évolution dans la journée.
+| Modèle | MAE | RMSE | R² | Erreur / trafic |
+|---|---|---|---|---|
+| **Régression linéaire (finale)** | **19,99** | 27,92 | 0,974 | 4,92 % |
+| Persistance | 23,01 | 31,62 | 0,967 | 5,66 % |
+| Moyenne par heure | 45,33 | 60,70 | 0,877 | 11,16 % |
 
-| Hypothèse | Valeur |
-|---|---|
-| Mise à l'échelle | la forme du trafic du dataset est conservée sur l'axe principal ; `FLOW_REF` = 800, fixé sur tout le dataset (max 794) et non sur le test ; 800 véh/5 min = 2100 véh/h |
-| Capacité | débit de saturation de l'axe : 2 voies × 1 800 véh/h/voie = 3 600 véh/h (valeur mesurée dans SUMO) |
-| Rue latérale | sa demande vaut environ le tiers de celle de l'axe : part de l'axe principal = 75 % + 5 % × cos(2π (h - 8) / 24) + bruit AR(1) (écart-type 0,03), bornée entre 60 % et 90 % |
-| Sens | l'axe est à sens unique ; la rue latérale est répartie à parts égales entre ses deux sens |
-| Cycle fixe de référence | 56 s + 24 s + 2 × 5 s = 90 s (plan classique, 70 % du vert pour l'axe) |
-| Marge de prudence `SIDE_SAFETY` | 1,3, calibrée sur la simulation du 19 mai (essais 1,0 / 1,3 / 1,6 / 2,0 : attente 9,6 / 8,4 / 9,2 / 13,1 s) |
+L'écart avec la persistance (−3,02 véhicules, intervalle de confiance à 95 % de −3,35 à −2,75) est statistiquement fiable : le modèle la bat dans les 6 blocs du test.
 
-## Résultats (prédicteur « persistance », 19, 23 et 27 mai 2020, graine 42)
+![Débit réel et prédit](results/figure_reel_predit.png)
 
-À remplacer par les chiffres du modèle de Joel sur les 18 journées (voir « Validation finale »).
+### Régulation (18 journées, 618 551 véhicules, cycle fixe de 90 s)
 
-| Indicateur | Cycle fixe | Régulation IA | Gain |
+| Indicateur | Cycle fixe | Régulation adaptative | Évolution |
 |---|---|---|---|
-| Temps d'attente moyen (s/véh) | 12,2 | 8,1 | **-33,5 %** |
-| Longueur moyenne des files (véh) | 4,8 | 3,2 | -32,8 % |
-| Vitesse moyenne (km/h) | 33,8 | 35,5 | +5,1 % |
-| Arrêts moyens (arrêts/véh) | 0,550 | 0,627 | **pire** (-13,9 %) |
-| CO2 (g/véh) | 149,5 | 145,4 | -2,8 % |
+| Temps d'attente moyen (s / véhicule) | 12,25 | 8,06 | −34,3 % |
+| Longueur moyenne des files (véhicules) | 4,71 | 3,13 | −33,6 % |
+| Vitesse moyenne (km/h) | 33,83 | 35,61 | +5,3 % |
+| Arrêts par véhicule | 0,548 | 0,625 | +14,0 % (dégradation) |
+| CO₂ (g / véhicule) | 149,4 | 145,1 | −2,9 % |
 
-Objectif de -15 % sur le temps d'attente : **atteint**, avec 32,6 % (19 mai), 32,9 % (23 mai) et 35,0 % (27 mai). Le réglage de la marge de prudence n'a utilisé que le 19 mai : les deux autres journées le valident.
+Le gain est positif tous les jours (de −28,3 % le 30 mai à −38,2 % le 17 mai). L'objectif du cahier des charges (−15 %) est atteint face au cycle de 90 s. La régulation fait moins bien que le cycle fixe dans seulement 2,8 % des tranches de 5 minutes.
 
-### Robustesse (temps d'attente, mardi 19 mai, persistance)
+![Comparaison du 14 mai 2020](docs/img/comparaison_14_mai.png)
 
-| Variante | Gain |
+### Honnêteté sur la comparaison
+
+Le cycle de 90 s est un plan classique, pas un plan optimisé. En essayant d'autres réglages sur le 19 mai, le meilleur cycle fixe est de 55 s (31 s de vert pour l'axe, 14 s pour la rue latérale) :
+
+| Cycle fixe | 40 s | 45 s | 50 s | 55 s | 60 s | 70 s | 80 s | 90 s | 110 s |
+|---|---|---|---|---|---|---|---|---|---|
+| Attente moyenne (s) | 44,1 | 12,7 | 9,8 | 9,2 | 9,5 | 10,4 | 12,1 | 12,5 | 15,3 |
+
+Face à ce meilleur cycle, le gain tombe à environ 8 à 12 %, sous l'objectif de 15 %.
+
+### Gain selon l'heure
+
+| Heure | Débit (véh / 5 min) | Attente fixe | Attente adaptative | Gain |
+|---|---|---|---|---|
+| 3 h | 147 | 10,0 s | 5,3 s | 47 % |
+| 8 h | 450 | 10,6 s | 6,3 s | 41 % |
+| 12 h | 574 | 11,9 s | 7,8 s | 34 % |
+| 16 h | 617 | 14,2 s | 10,6 s | 25 % |
+| 20 h | 417 | 12,5 s | 7,1 s | 43 % |
+
+Le gain est le plus faible aux heures les plus chargées, précisément quand la régulation serait la plus utile.
+
+### Robustesse (journée du 19 mai)
+
+| Variante | Résultat |
 |---|---|
-| Référence (graine 42, 2100 véh/h au pic) | 32,6 % |
-| Autre graine (7) | 32,0 % |
-| Demande plus faible (1500 véh/h au pic) | 43,8 % |
-| **Demande plus forte (2700 véh/h au pic, axe proche de la saturation)** | **-24,8 % (l'IA est moins bonne que le cycle fixe)** |
-| **Meilleur cycle fixe testé** (31 s / 14 s, cycle de 55 s) | **8,4 %** |
+| Autre graine aléatoire | gain de 32,0 % (contre 32,6 %) |
+| Trafic plus léger (1 500 véh/h au pic) | gain de 43,8 % |
+| **Trafic plus lourd (2 700 véh/h au pic, axe saturé)** | **attente de 18,6 s à 23,2 s : la régulation fait moins bien que le cycle fixe** |
 
-Attente moyenne le 19 mai selon le réglage du cycle fixe (en s) : cycle 40 s (22 / 8) : 44,1 (saturé) ; 45 s : 12,7 ; 50 s : 9,8 ; 55 s : 9,2 ; 60 s : 9,5 ; 70 s : 10,4 ; 80 s : 12,1 ; 90 s : 12,5 ; 110 s : 15,3. La régulation IA donne 8,4.
-
-## Vérifications effectuées
-
-- Les durées de vert, de jaune et de tout-rouge obtenues dans SUMO sont **exactement** celles planifiées (relevé seconde par seconde de l'état du feu, y compris au changement de plan toutes les 5 minutes). Les bornes min/max ne sont jamais dépassées (verts IA de 19 à 45 s sur l'axe et de 10 à 23 s sur la rue latérale, cycles de 40 à 75 s, jamais en dessous de 40 s).
-- Même nombre de véhicules pour le cycle fixe et pour l'IA (105 545 sur les 3 journées), aucune valeur manquante dans `simulation.csv`, 288 lignes par journée, 24 colonnes.
-- Les résultats sont reproductibles (même graine, mêmes chiffres).
+![Durées de vert adaptatives](docs/img/durees_vert.png)
 
 ## Limites
 
-- **Résultats valables pour ce carrefour fictif, pas pour une route réelle.** Un seul sens sur l'axe, tout droit uniquement (pas de tourne-à-gauche ni de piétons).
-- **Face à un cycle fixe réglé au mieux (55 s), le gain n'est que de 8,4 %**, sous l'objectif de 15 %. Le gain de 33 % est mesuré contre un cycle classique de 90 s. Les deux chiffres doivent être cités.
-- **Axe proche de la saturation (2700 véh/h au pic) : l'IA est moins bonne que le cycle fixe** (attente 23,2 s contre 18,6 s). Le contrôleur choisit des cycles courts et n'a pas de détecteur pour voir les files.
-- **Le contrôleur ne mesure pas le trafic de la rue latérale** : il n'en connaît que la tendance horaire (celle utilisée pour générer la demande), d'où la marge de prudence de 1,3. Le bruit lui est imprévisible.
-- **Paramètre calibré dans la simulation** : la marge de prudence a été choisie sur le 19 mai ; les journées du 23 et du 27 mai la valident.
-- **Le nombre d'arrêts n'est pas amélioré** (-14 %) : les cycles courts font plus d'arrêts des véhicules de la rue latérale.
-- **La simulation discrimine peu la qualité du modèle de prédiction** (le débit varie lentement d'un pas de 5 min au suivant). Le gain vient surtout de la régulation adaptative.
-- **Période COVID** : `test.csv` (13 au 31 mai 2020) est une période de reprise partielle. Les gains valent pour cette période, pas pour une année normale.
+- **Données courtes et particulières** : quatre mois, un seul tronçon, un changement de régime lié au confinement. Les scores ne représentent pas une année normale. Validation et test durent 18 jours chacun.
+- **Carrefour fictif** : les données ne distinguent pas les voies, la demande de la rue latérale est reconstruite à partir d'une hypothèse de répartition. Le niveau de charge de l'axe (2 100 véh/h au pic) est un choix de conception.
+- **Aucune validation sur un carrefour réel.**
+- **Marge de prudence calibrée sur le test** : `SIDE_SAFETY` a été réglée sur la journée du 19 mai, qui appartient à la période de test.
+- **Test non vierge** : il avait déjà été consulté une fois dans une version antérieure du travail.
+- **Apport du modèle non isolé** : la simulation compare le système complet à un cycle fixe. Elle ne sépare pas ce qui vient de la qualité de la prévision de ce qui vient du simple fait d'adapter les feux à l'heure et au niveau de trafic.
+- **Coût en arrêts** : +14 %, probablement dû aux cycles plus courts (explication plausible, non vérifiée).
+- **Domaine d'usage borné** : moins bonne que le cycle fixe quand l'axe est saturé.
+- **Un seul horizon de prédiction** (5 minutes) ; hyperparamètres réglés sur des grilles réduites ; SVM entraîné sur un tiers des données et non réglé.
 
-## Validation finale (à refaire avec le modèle de Joel)
+## Perspectives
 
-Le modèle final de Joel (`best_model.pkl`) est une régression linéaire dont le code (`RegresseurBorne`, calcul des variables) est dans son `src/features.py`.
+1. Isoler l'apport de la prévision par une étude d'ablation (prévision constante, moyenne par heure, persistance, modèle appris, prévision parfaite).
+2. Horizons plus longs (15 minutes, une heure), où un modèle non linéaire pourrait devenir plus utile.
+3. Mesurer la rue latérale par des détecteurs au lieu de la reconstruire.
+4. Traiter la saturation : cycles plus longs quand l'axe approche de sa capacité.
+5. Prédiction par voie, puis coordination de plusieurs carrefours.
+6. Intervalles de prédiction (régression par quantiles) pour fixer les bornes de vert avec une marge de sécurité.
+7. Apprentissage par renforcement, et élargissement des données (plus de mois, plusieurs capteurs, une année normale).
 
-1. **Modèle rechargé** : `python -m regulation.check_model ...` doit donner un MAE de **19,991** et un écart de **0,0000** avec `results/predictions_test.csv`.
-2. **Simulation avec le modèle, toutes les journées** :
+## Reproductibilité
 
-```powershell
-python -m regulation.run_sumo --data data/processed/test.csv --predictor model --model-info models/model_info.json --days all --rebuild-net
-```
+- Graine aléatoire fixée à **42** partout (réglage des modèles, simulation, tirages statistiques).
+- Versions ayant produit le modèle, enregistrées dans `models/model_info.json` : Python 3.12.10, pandas 3.1.1, NumPy 2.5.4, scikit-learn 1.9.1, LightGBM 4.7.0. SUMO 1.28.0.
+- Le modèle est livré en un seul fichier, vérifié avant export par trois contrôles automatiques : mêmes prédictions après rechargement, rechargement dans un processus Python séparé, ligne d'entrée construite depuis l'historique identique à celle de l'entraînement.
+- Les variables d'historique sont calculées une seule fois, dans `src/features.py`, importé par le notebook, la simulation et le dashboard.
 
-`--rebuild-net` reconstruit le réseau : l'ancien réseau (carrefour à 4 branches) ne convient plus.
+## Documentation
 
-## Format de `results/simulation.csv`
-
-Une ligne par intervalle de 5 min des journées simulées.
-
-| Colonnes | Description |
+| Document | Contenu |
 |---|---|
-| `datetime`, `traffic_flow` | horodatage et débit du dataset |
-| `predicted_flow` | débit prévu utilisé par le contrôleur |
-| `demand_total_vph`, `share_main` | demande totale injectée (axe + rue latérale, véh/h) et part de l'axe principal dans la demande du carrefour |
-| `congestion_level` | `faible`, `moyen` ou `élevé` (seuils de Joel : 303 et 537 véh/5 min) |
-| `fixed_*` et `ai_*` | `avg_wait_s`, `avg_queue_veh`, `avg_speed_kmh`, `stops_per_veh`, `co2_g_per_veh`, `n_vehicles`, `green_main_s` (axe), `green_secondary_s` (rues latérales), `cycle_s` |
+| [`docs/rapport_projet.pdf`](docs/rapport_projet.pdf) | Rapport complet du projet |
+| [`docs/presentation.pdf`](docs/presentation.pdf) | Présentation de soutenance |
+| [`docs/honore.md`](docs/honore.md) | Données : source, nettoyage, variables, découpage, dictionnaire |
+| [`docs/joel.md`](docs/joel.md) | Machine learning : 8 modèles, sélection, évaluation, livraison |
+| [`docs/godwin.md`](docs/godwin.md) | Régulation et simulation : module de décision, SUMO, résultats, dépannage |
+| [`docs/mireille_fouchi.md`](docs/mireille_fouchi.md) | Tableau de bord : pages, filtres, intégration |
 
-`results/simulation_summary.csv` : indicateurs globaux et par journée (`scope`, `indicator`, `label`, `unit`, `fixed`, `ai`, `gain_pct`).
+## Données et références
 
-**Pour le dashboard** : les colonnes `green_main_s` et `green_secondary_s` désignent maintenant l'**axe principal** et les **rues latérales**, pas des capteurs réels.
+- Shoaei, M. *US Traffic Data with Weather and Calendar Dataset*. Kaggle. https://www.kaggle.com/datasets/maryamshoaei/us-traffic-data-with-weather-and-calendar-dataset
+- Shoaeinaeini, M., Ozturk, O. et Gupta, D. (2022). *Twitter-informed Prediction for Urban Traffic Flow Using Machine Learning*. 2022 6th International Conference on Universal Village (UV), IEEE. DOI : 10.1109/UV56588.2022.10185516. Les auteurs demandent la citation de cet article à qui exploite leurs données.
+- Eclipse SUMO et TraCI : https://eclipse.dev/sumo/docs/TraCI/
 
-## Structure
+## Équipe
 
-```
-regulation/
-    config.py          paramètres et hypothèses
-    decision.py        module de décision, predict_green_time()
-    predictors.py      sources de prédiction (persistance, CSV, modèle) et lecture de model_info.json
-    features.py        préparation des colonnes d'entrée du modèle (vérifie les colonnes manquantes)
-    network.py         construction du réseau SUMO (axe, carrefour à feux, rue latérale)
-    demand.py          dataset -> véhicules SUMO
-    run_sumo.py        simulation fixe vs IA (TraCI), écriture des CSV
-    visualiser.py      visualisation dans sumo-gui : deux fenêtres côte à côte (fixe / IA), compteur en direct
-    indicators.py      calcul des indicateurs
-    check_model.py     vérification du modèle rechargé
-src/                   dossier de Joel (features.py), non inclus ici, requis par le .pkl
-sumo_scenario/         réseau SUMO généré (c.net.xml, ...)
-results/               simulation.csv, simulation_summary.csv
-```
+Projet réalisé collectivement par cinq étudiants de l'ENSA Marrakech.
 
-## Versions
+| Membre | Rôle |
+|---|---|
+| AGBEVO Kodjo Honoré | Lead et data engineering : jeu de données, nettoyage, variables, découpage chronologique, organisation du dépôt |
+| BIHAHO Kossi | Machine learning : comparaison des modèles, sélection, interprétabilité, export du modèle |
+| OKE ASSOGBA O. H. Godwin | Régulation et simulation : module de décision, scénario SUMO, indicateurs |
+| IRERA Furaha Jospine | Tableau de bord Streamlit (avec Mireille) |
+| RAKOTOMANGA Manohisoa Mireille | Tableau de bord Streamlit (avec Furaha) |
 
-Python 3.12, SUMO 1.28.0, eclipse-sumo/traci/sumolib 1.28.0, numpy 2.5.4, pandas 3.1.1, scikit-learn 1.9.1 (pour charger le modèle et pour `src/features.py`), joblib 1.6.0.
+Encadrement : Pr. Hamada El Kabtane.
